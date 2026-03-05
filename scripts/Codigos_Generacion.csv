@@ -1,0 +1,268 @@
+name,description,query,id,parentId,isFolder
+Querys,,,0,,true
+1.Crear restricciones e indices,,"//1. Crear restricciones de unicidad para los IDs de los nodos
+CREATE CONSTRAINT IF NOT EXISTS FOR (a:Almacen) REQUIRE a.id IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (p:PuntoEntrega) REQUIRE p.id IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (i:Interseccion) REQUIRE i.id IS UNIQUE;
+
+// Índice para mejorar la velocidad de búsqueda por nombre o estado
+CREATE INDEX IF NOT EXISTS FOR (n:Interseccion) ON (n.nombre);",1,0,false
+2. Crear Nodos y rutas,,"// 0. Borrar Nodos y Relaciones existentes (Limpieza Total)
+MATCH (n)
+DETACH DELETE n;
+
+// 1. Crear Nodos: Almacenes (2)
+CREATE (a1:Almacen {id: 'ALM-01', nombre: 'Depósito Norte', capacidad_carga: 150.0})
+CREATE (a2:Almacen {id: 'ALM-02', nombre: 'Depósito Sur', capacidad_carga: 200.0});
+
+// 2. Crear Nodos: Puntos de Entrega (10)
+CREATE (p1:PuntoEntrega {id: 'PE-01', nombre: 'Supermercado A', demanda: 5.0})
+CREATE (p2:PuntoEntrega {id: 'PE-02', nombre: 'Tienda Minorista B', demanda: 2.0})
+CREATE (p3:PuntoEntrega {id: 'PE-03', nombre: 'Farmacia Centro', demanda: 1.5})
+CREATE (p4:PuntoEntrega {id: 'PE-04', nombre: 'Ferretería Sur', demanda: 8.0})
+CREATE (p5:PuntoEntrega {id: 'PE-05', nombre: 'Mercado Este', demanda: 6.0})
+CREATE (p6:PuntoEntrega {id: 'PE-06', nombre: 'Kiosco Plaza', demanda: 0.5})
+CREATE (p7:PuntoEntrega {id: 'PE-07', nombre: 'Hospital General', demanda: 12.0})
+CREATE (p8:PuntoEntrega {id: 'PE-08', nombre: 'Colegio Mayor', demanda: 3.0})
+CREATE (p9:PuntoEntrega {id: 'PE-09', nombre: 'Restaurante El Valle', demanda: 2.5})
+CREATE (p10:PuntoEntrega {id: 'PE-10', nombre: 'Centro Comercial', demanda: 15.0});
+
+// 3. Crear Nodos: Intersecciones (12)
+CREATE (i1:Interseccion {id: 'INT-01', nombre: 'Cruce Av. Bolívar'})
+CREATE (i2:Interseccion {id: 'INT-02', nombre: 'Rotonda Norte'})
+CREATE (i3:Interseccion {id: 'INT-03', nombre: 'Av. Las Américas'})
+CREATE (i4:Interseccion {id: 'INT-04', nombre: 'Paseo Caroní'})
+CREATE (i5:Interseccion {id: 'INT-05', nombre: 'Cruce Alta Vista'})
+CREATE (i6:Interseccion {id: 'INT-06', nombre: 'Distribuidor San Félix'})
+CREATE (i7:Interseccion {id: 'INT-07', nombre: 'Vía Colombia'})
+CREATE (i8:Interseccion {id: 'INT-08', nombre: 'Calle Sucre'})
+CREATE (i9:Interseccion {id: 'INT-09', nombre: 'Av. Guayana'})
+CREATE (i10:Interseccion {id: 'INT-10', nombre: 'Redoma La Piña'})
+CREATE (i11:Interseccion {id: 'INT-11', nombre: 'Cruce Macagua'})
+CREATE (i12:Interseccion {id: 'INT-12', nombre: 'Vía al Pao'});
+
+// 4. Crear Relaciones CONECTA_A de forma eficiente (Sin Cartesian Product)
+
+// --- SALIDAS DESDE ALMACENES ---
+MATCH (a1:Almacen {id: 'ALM-01'}) MATCH (i1:Interseccion {id: 'INT-01'})
+CREATE (a1)-[:CONECTA_A {distancia: 2.5, tiempo_estimado: 5, estado_trafico: 0.2, capacidad_maxima: 30.0}]->(i1);
+
+MATCH (a1:Almacen {id: 'ALM-01'}) MATCH (i2:Interseccion {id: 'INT-02'})
+CREATE (a1)-[:CONECTA_A {distancia: 4.0, tiempo_estimado: 8, estado_trafico: 0.1, capacidad_maxima: 25.0}]->(i2);
+
+MATCH (a2:Almacen {id: 'ALM-02'}) MATCH (i9:Interseccion {id: 'INT-09'})
+CREATE (a2)-[:CONECTA_A {distancia: 3.5, tiempo_estimado: 7, estado_trafico: 0.4, capacidad_maxima: 30.0}]->(i9);
+
+MATCH (a2:Almacen {id: 'ALM-02'}) MATCH (i10:Interseccion {id: 'INT-10'})
+CREATE (a2)-[:CONECTA_A {distancia: 5.0, tiempo_estimado: 12, estado_trafico: 0.7, capacidad_maxima: 20.0}]->(i10);
+
+// --- CONEXIONES ENTRE INTERSECCIONES (La red principal) ---
+// Ruta corta pero con mucho tráfico (ideal para que el algoritmo busque alternativas)
+MATCH (i1:Interseccion {id: 'INT-01'}) MATCH (i4:Interseccion {id: 'INT-04'})
+CREATE (i1)-[:CONECTA_A {distancia: 1.5, tiempo_estimado: 15, estado_trafico: 0.9, capacidad_maxima: 10.0}]->(i4);
+
+// Ruta larga pero despejada
+MATCH (i1:Interseccion {id: 'INT-01'}) MATCH (i5:Interseccion {id: 'INT-05'})
+CREATE (i1)-[:CONECTA_A {distancia: 6.0, tiempo_estimado: 8, estado_trafico: 0.1, capacidad_maxima: 25.0}]->(i5);
+
+MATCH (i2:Interseccion {id: 'INT-02'}) MATCH (i3:Interseccion {id: 'INT-03'})
+CREATE (i2)-[:CONECTA_A {distancia: 3.2, tiempo_estimado: 6, estado_trafico: 0.3, capacidad_maxima: 15.0}]->(i3);
+
+MATCH (i2:Interseccion {id: 'INT-02'}) MATCH (i5:Interseccion {id: 'INT-05'})
+CREATE (i2)-[:CONECTA_A {distancia: 4.5, tiempo_estimado: 10, estado_trafico: 0.5, capacidad_maxima: 20.0}]->(i5);
+
+MATCH (i3:Interseccion {id: 'INT-03'}) MATCH (i6:Interseccion {id: 'INT-06'})
+CREATE (i3)-[:CONECTA_A {distancia: 5.5, tiempo_estimado: 12, estado_trafico: 0.6, capacidad_maxima: 18.0}]->(i6);
+
+MATCH (i4:Interseccion {id: 'INT-04'}) MATCH (i7:Interseccion {id: 'INT-07'})
+CREATE (i4)-[:CONECTA_A {distancia: 2.8, tiempo_estimado: 5, estado_trafico: 0.2, capacidad_maxima: 12.0}]->(i7);
+
+// Cuello de botella para camiones pesados (capacidad muy baja)
+MATCH (i5:Interseccion {id: 'INT-05'}) MATCH (i8:Interseccion {id: 'INT-08'})
+CREATE (i5)-[:CONECTA_A {distancia: 3.0, tiempo_estimado: 6, estado_trafico: 0.4, capacidad_maxima: 8.0}]->(i8);
+
+MATCH (i5:Interseccion {id: 'INT-05'}) MATCH (i9:Interseccion {id: 'INT-09'})
+CREATE (i5)-[:CONECTA_A {distancia: 7.2, tiempo_estimado: 11, estado_trafico: 0.2, capacidad_maxima: 22.0}]->(i9);
+
+MATCH (i6:Interseccion {id: 'INT-06'}) MATCH (i11:Interseccion {id: 'INT-11'})
+CREATE (i6)-[:CONECTA_A {distancia: 4.0, tiempo_estimado: 9, estado_trafico: 0.3, capacidad_maxima: 15.0}]->(i11);
+
+MATCH (i7:Interseccion {id: 'INT-07'}) MATCH (i12:Interseccion {id: 'INT-12'})
+CREATE (i7)-[:CONECTA_A {distancia: 6.5, tiempo_estimado: 14, estado_trafico: 0.8, capacidad_maxima: 14.0}]->(i12);
+
+MATCH (i8:Interseccion {id: 'INT-08'}) MATCH (i10:Interseccion {id: 'INT-10'})
+CREATE (i8)-[:CONECTA_A {distancia: 2.2, tiempo_estimado: 4, estado_trafico: 0.1, capacidad_maxima: 10.0}]->(i10);
+
+MATCH (i9:Interseccion {id: 'INT-09'}) MATCH (i11:Interseccion {id: 'INT-11'})
+CREATE (i9)-[:CONECTA_A {distancia: 5.8, tiempo_estimado: 10, estado_trafico: 0.5, capacidad_maxima: 25.0}]->(i11);
+
+MATCH (i10:Interseccion {id: 'INT-10'}) MATCH (i12:Interseccion {id: 'INT-12'})
+CREATE (i10)-[:CONECTA_A {distancia: 3.3, tiempo_estimado: 7, estado_trafico: 0.3, capacidad_maxima: 18.0}]->(i12);
+
+// --- LLEGADAS A LOS PUNTOS DE ENTREGA ---
+MATCH (i4:Interseccion {id: 'INT-04'}) MATCH (p1:PuntoEntrega {id: 'PE-01'})
+CREATE (i4)-[:CONECTA_A {distancia: 1.2, tiempo_estimado: 3, estado_trafico: 0.1, capacidad_maxima: 10.0}]->(p1);
+
+MATCH (i5:Interseccion {id: 'INT-05'}) MATCH (p2:PuntoEntrega {id: 'PE-02'})
+CREATE (i5)-[:CONECTA_A {distancia: 2.0, tiempo_estimado: 5, estado_trafico: 0.4, capacidad_maxima: 15.0}]->(p2);
+
+MATCH (i3:Interseccion {id: 'INT-03'}) MATCH (p3:PuntoEntrega {id: 'PE-03'})
+CREATE (i3)-[:CONECTA_A {distancia: 0.8, tiempo_estimado: 2, estado_trafico: 0.2, capacidad_maxima: 12.0}]->(p3);
+
+MATCH (i7:Interseccion {id: 'INT-07'}) MATCH (p4:PuntoEntrega {id: 'PE-04'})
+CREATE (i7)-[:CONECTA_A {distancia: 3.5, tiempo_estimado: 8, estado_trafico: 0.6, capacidad_maxima: 20.0}]->(p4);
+
+MATCH (i8:Interseccion {id: 'INT-08'}) MATCH (p5:PuntoEntrega {id: 'PE-05'})
+CREATE (i8)-[:CONECTA_A {distancia: 1.5, tiempo_estimado: 4, estado_trafico: 0.3, capacidad_maxima: 8.0}]->(p5);
+
+MATCH (i6:Interseccion {id: 'INT-06'}) MATCH (p6:PuntoEntrega {id: 'PE-06'})
+CREATE (i6)-[:CONECTA_A {distancia: 2.2, tiempo_estimado: 6, estado_trafico: 0.5, capacidad_maxima: 10.0}]->(p6);
+
+MATCH (i9:Interseccion {id: 'INT-09'}) MATCH (p7:PuntoEntrega {id: 'PE-07'})
+CREATE (i9)-[:CONECTA_A {distancia: 4.1, tiempo_estimado: 9, estado_trafico: 0.4, capacidad_maxima: 25.0}]->(p7);
+
+MATCH (i10:Interseccion {id: 'INT-10'}) MATCH (p8:PuntoEntrega {id: 'PE-08'})
+CREATE (i10)-[:CONECTA_A {distancia: 1.8, tiempo_estimado: 5, estado_trafico: 0.7, capacidad_maxima: 15.0}]->(p8);
+
+MATCH (i11:Interseccion {id: 'INT-11'}) MATCH (p9:PuntoEntrega {id: 'PE-09'})
+CREATE (i11)-[:CONECTA_A {distancia: 2.6, tiempo_estimado: 6, estado_trafico: 0.2, capacidad_maxima: 18.0}]->(p9);
+
+MATCH (i12:Interseccion {id: 'INT-12'}) MATCH (p10:PuntoEntrega {id: 'PE-10'})
+CREATE (i12)-[:CONECTA_A {distancia: 3.0, tiempo_estimado: 7, estado_trafico: 0.3, capacidad_maxima: 20.0}]->(p10);
+
+// --- RUTAS ALTERNATIVAS PARA FORZAR DESVÍOS ---
+// Conexión directa pero exclusiva para carga ligera (ayuda al filtro de carga)
+MATCH (i1:Interseccion {id: 'INT-01'}) MATCH (p1:PuntoEntrega {id: 'PE-01'})
+CREATE (i1)-[:CONECTA_A {distancia: 2.0, tiempo_estimado: 4, estado_trafico: 0.1, capacidad_maxima: 5.0}]->(p1);
+
+// Super autopista conectando Norte y Sur
+MATCH (i2:Interseccion {id: 'INT-02'}) MATCH (i9:Interseccion {id: 'INT-09'})
+CREATE (i2)-[:CONECTA_A {distancia: 12.0, tiempo_estimado: 15, estado_trafico: 0.1, capacidad_maxima: 40.0}]->(i9);
+
+// Asignar valores para calcular A* 
+// 1. Asignar coordenadas a los Almacenes
+MATCH (a:Almacen)
+SET a.latitude = CASE a.id 
+    WHEN 'ALM-01' THEN 8.300 WHEN 'ALM-02' THEN 8.280 END,
+    a.longitude = CASE a.id 
+    WHEN 'ALM-01' THEN -62.700 WHEN 'ALM-02' THEN -62.720 END;
+
+// 2. Asignar coordenadas a los Puntos de Entrega (dispersos)
+MATCH (p:PuntoEntrega)
+SET p.latitude = 8.29 + (rand() * 0.05), 
+    p.longitude = -62.71 + (rand() * 0.05);
+
+// 3. Asignar coordenadas a las Intersecciones
+MATCH (i:Interseccion)
+SET i.latitude = 8.29 + (rand() * 0.05), 
+    i.longitude = -62.71 + (rand() * 0.05);",2,0,false
+3. Proyección del Grafo en Memoria (GDS),,"//3. Proyección del Grafo en Memoria (GDS)
+// Calculamos y guardamos el costo en cada relación para mejorar el rendimiento
+MATCH ()-[r:CONECTA_A]->()
+SET r.costo_dinamico = toFloat(r.distancia) * toFloat(r.estado_trafico);
+// Eliminamos proyección previa
+CALL gds.graph.drop('logisticaGraph', false);
+
+// Proyectamos el grafo con las propiedades ya existentes
+CALL gds.graph.project(
+  'logisticaGraph',
+  {
+    //Nodos
+    Almacen: { properties: ['latitude', 'longitude'] },
+    PuntoEntrega: { properties: ['latitude', 'longitude'] },
+    Interseccion: { properties: ['latitude', 'longitude'] }
+  },
+  {
+    CONECTA_A: {
+      properties: ['costo_dinamico', 'distancia', 'capacidad_maxima']
+    }
+  }
+);",3,0,false
+3.1 Consultas comparacion,,"// 1. Definimos origen y destino
+MATCH (s:Almacen {id: 'ALM-01'})
+MATCH (t:PuntoEntrega {id: 'PE-10'})
+
+// 2. Ejecutamos Dijkstra (Basado en distancia pura)
+CALL gds.shortestPath.dijkstra.stream('logisticaGraph', {
+    sourceNode: s,
+    targetNode: t,
+    relationshipWeightProperty: 'distancia'
+}) YIELD totalCost AS costoDijkstra, nodeIds AS nodosDijkstra
+
+// 3. Pasamos los resultados con WITH
+WITH s, t, costoDijkstra, nodosDijkstra
+
+// 4. Ejecutamos A* (Considerando tráfico + heurística de posición)
+CALL gds.shortestPath.astar.stream('logisticaGraph', {
+    sourceNode: s,
+    targetNode: t,
+    latitudeProperty: 'latitude',
+    longitudeProperty: 'longitude',
+    relationshipWeightProperty: 'costo_dinamico'
+}) YIELD totalCost AS costoAStar, nodeIds AS nodosAStar
+
+// 5. Retornamos la comparativa final
+RETURN 
+    [id IN nodosDijkstra | gds.util.asNode(id).nombre] AS Ruta_Dijkstra,
+    costoDijkstra AS Dijkstra_Costo_Logistico_Trafico,
+    [id IN nodosAStar | gds.util.asNode(id).nombre] AS Ruta_AStar_Optimizada,
+    costoAStar AS Astar_Costo_Logistico_Trafico;",4,0,false
+"3.2: Desglose de Ruta y Costos ",,"//1. Obtenemos el camino óptimo
+MATCH (s:Almacen {id: 'ALM-01'})
+WITH s
+MATCH (t:PuntoEntrega {id: 'PE-05'})
+CALL gds.shortestPath.dijkstra.stream('logisticaGraph', {
+    sourceNode: s, targetNode: t, relationshipWeightProperty: 'costo_dinamico'
+}) YIELD nodeIds
+
+// 2. Expandimos la lista convirtiendo los IDs de GDS a Nodos reales
+UNWIND range(0, size(nodeIds)-2) AS i
+WITH gds.util.asNode(nodeIds[i]) AS n1, gds.util.asNode(nodeIds[i+1]) AS n2
+MATCH (n1)-[r:CONECTA_A]->(n2)
+
+// 3. Mostramos el detalle
+RETURN 
+    n1.nombre AS Origen, 
+    n2.nombre AS Destino, 
+    r.distancia AS Km, 
+    r.estado_trafico AS Trafico,
+    (r.distancia * r.estado_trafico) AS CostoTramo;",5,0,false
+3.3: Filtrado de Aristas por Capacidad de Carga,,"// 1. Definimos el peso del camión actual
+WITH 12.5 AS peso_camion_actual 
+
+// 2. Buscamos rutas pero filtramos relaciones que no soportan el peso
+MATCH (a:Almacen)-[r:CONECTA_A]->(i:Interseccion)
+WHERE r.capacidad_maxima >= peso_camion_actual // Deshabilitar rutas menores al peso [cite: 16]
+
+// 3. Usamos WITH para encadenar la búsqueda al destino final
+WITH i, r, a
+MATCH (i)-[r2:CONECTA_A]->(p:PuntoEntrega)
+WHERE r2.capacidad_maxima >= 12.5
+
+// 4. Retornamos caminos válidos para carga pesada
+RETURN a.nombre, i.nombre, p.nombre, r.capacidad_maxima, r2.capacidad_maxima;",6,0,false
+3.4 Análisis de Conectividad con APOC,,"// 1. Seleccionamos un punto de entrega específico
+MATCH (p:PuntoEntrega {id: 'PE-02'})
+
+// 2. Usamos APOC para encontrar todos los nodos que pueden llegar a él
+CALL apoc.path.subgraphNodes(p, {
+    relationshipFilter: '<CONECTA_A', // Dirección entrante
+    labelFilter: '>Almacen'          // Que termine en un Almacén
+}) YIELD node
+
+// 3. Retornamos los almacenes que pueden surtir este punto
+RETURN p.nombre AS Destino, collect(node.nombre) AS Almacenes_Disponibles;",7,0,false
+3.4 Uso de PROFILE y Patrones de Longitud Variable,,"// 1. Usamos PROFILE para ver el plan de ejecución y asegurar eficiencia 
+PROFILE 
+MATCH path = (a:Almacen)-[:CONECTA_A*1..4]->(p:PuntoEntrega) // Longitud variable 
+WHERE p.demanda > 3.0
+
+// 2. Agrupamos resultados para identificar rutas complejas
+WITH path, relationships(path) AS rels
+WHERE ALL(r IN rels WHERE r.estado_trafico < 0.9) // Evitar rutas colapsadas
+
+// 3. Retornamos la ruta más corta en saltos que cumpla la condición
+RETURN nodes(path) AS Ruta, length(path) AS Saltos
+ORDER BY Saltos ASC
+LIMIT 1;",8,0,false
+Visualizar la BD,,CALL db.schema.visualization,9,0,false
